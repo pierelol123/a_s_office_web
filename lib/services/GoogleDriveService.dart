@@ -5,9 +5,25 @@ import 'package:http/http.dart' as http;
 
 class GoogleDriveService {
   static const _scopes = [drive.DriveApi.driveFileScope];
-  static const String _shareWithEmail = 'aswebacc12@gmail.com'; // The Gmail account to share with
+  static const String _shareWithEmail = 'YOUR_GMAIL_ACCOUNT@gmail.com'; // The Gmail account to share with
   
-
+  // TODO: Replace with your actual Google Cloud service account credentials
+  // Get these from: https://console.cloud.google.com/iam-admin/serviceaccounts
+  // IMPORTANT: Never commit real credentials to version control!
+  // Consider using environment variables or a separate config file that's in .gitignore
+  static const _credentials = {
+    "type": "service_account",
+    "project_id": "YOUR_PROJECT_ID",
+    "private_key_id": "YOUR_PRIVATE_KEY_ID",
+    "private_key": "YOUR_PRIVATE_KEY",
+    "client_email": "YOUR_SERVICE_ACCOUNT_EMAIL",
+    "client_id": "YOUR_CLIENT_ID",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+    "client_x509_cert_url": "YOUR_CERT_URL",
+    "universe_domain": "googleapis.com"
+  };
 
   // Add method to find the shared folder
   static Future<String?> findAswebImagesFolder() async {

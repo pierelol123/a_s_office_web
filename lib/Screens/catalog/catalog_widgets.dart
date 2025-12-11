@@ -1,15 +1,14 @@
-import 'dart:math';
-import 'package:a_s_office_web/model/CatalogIntro.dart';
-import 'package:a_s_office_web/services/pdf/pdf_capacity_calculator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:a_s_office_web/model/Product.dart';
-import 'package:a_s_office_web/widgets/ProductCard.dart';
-import 'package:a_s_office_web/Screens/ProductEditPage.dart';
 import 'package:a_s_office_web/Screens/catalog/catalog_state.dart';
 import 'package:a_s_office_web/Screens/catalog/catalog_utils.dart';
+import 'package:a_s_office_web/widgets/ProductCard.dart';
+import 'package:a_s_office_web/Screens/ProductEditPage.dart';
 import 'package:a_s_office_web/services/product_service.dart';
-import 'package:a_s_office_web/widgets/PdfCapacityIndicator.dart';
+import 'package:a_s_office_web/model/Product.dart';
+import 'package:a_s_office_web/model/CatalogIntro.dart';
+import 'package:a_s_office_web/services/pdf/pdf_page_preview.dart';
+import 'package:a_s_office_web/services/image_migration_service.dart';
+import 'dart:math';
 
 mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMixin<T> {
   Widget buildFloatingActionButton() {
@@ -51,9 +50,169 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
           tooltip: 'הדפס קטלוג',
         ),
         const SizedBox(width: 8),
+        IconButton(
+          onPressed: _migrateImages,
+          icon: const Icon(Icons.download, color: Colors.white),
+          tooltip: 'העבר תמונות מ-Google Drive למחשב',
+        ),
+        const SizedBox(width: 8),
         const Spacer(),
       ],
     );
+  }
+
+  /// Migrates all images from Google Drive to local storage
+  Future<void> _migrateImages() async {
+    try {
+      print('🔄 Starting image migration process...');
+      
+      // Show confirmation dialog
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.download, color: Colors.blue[600]),
+                const SizedBox(width: 8),
+                const Text('העבר תמונות'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'פעולה זו תוריד את כל התמונות מ-Google Drive ותשמור אותן במחשב שלך.',
+                  textDirection: TextDirection.rtl,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue[200]!),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'נתיב שמירה:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue[800],
+                        ),
+                        textDirection: TextDirection.rtl,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        r'C:\Users\pieres\Documents\ASImages\<productname>',
+                        style: TextStyle(fontFamily: 'monospace'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'סך הכל: ${allProducts.length} מוצרים',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey[700],
+                  ),
+                  textDirection: TextDirection.rtl,
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('ביטול'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.of(context).pop(true),
+                icon: const Icon(Icons.download),
+                label: const Text('התחל הורדה'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue[600],
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed != true) return;
+
+      // Perform migration
+      final updatedProducts = await ImageMigrationService.migrateAllImages(allProducts, context);
+      
+      // Update the products list
+      setState(() {
+        allProducts.clear();
+        allProducts.addAll(updatedProducts);
+      });
+      
+      // Save the updated products to file
+      await ProductService.saveProductsToFile(allProducts, reason: 'image_migration');
+      
+      print('✅ Image migration completed and products saved');
+      
+    } catch (e) {
+      print('❌ Image migration failed: $e');
+      
+      // Show error dialog
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.error, color: Colors.red[600]),
+                const SizedBox(width: 8),
+                const Text('שגיאה'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'אירעה שגיאה בעת העברת התמונות:',
+                  textDirection: TextDirection.rtl,
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.red[50],
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.red[200]!),
+                  ),
+                  child: Text(
+                    e.toString(),
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      color: Colors.red[800],
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('אישור'),
+              ),
+            ],
+          );
+        },
+      );
+    }
   }
 
   Widget buildCurrentView() {
@@ -170,8 +329,6 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
   }
 
   Widget buildPageFooter(int displayPageNumber) {
-    final capacity = getPdfCapacityForPage(displayPageNumber); // ADD: Get capacity
-    
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -185,8 +342,8 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
           top: BorderSide(color: Colors.blue[300]!, width: 2),
         ),
       ),
-      child: Row( // CHANGED: From single Text to Column
-      mainAxisAlignment: MainAxisAlignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             'עמוד $displayPageNumber',
@@ -197,13 +354,19 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
               fontSize: 16,
             ),
           ),
-          // ADD: PDF capacity indicator
+          // ADD: PDF preview button for product pages
           if (displayPageNumber > 2) ...[
-            const SizedBox(height: 8),
-            PdfCapacityIndicator(
-              capacity: capacity,
-              isCompact: true,
-              onTap: () => _showPdfCapacityDialog(context, displayPageNumber, capacity),
+            const SizedBox(width: 16),
+            ElevatedButton.icon(
+              onPressed: () => _showPdfPreviewDialog(context, displayPageNumber),
+              icon: const Icon(Icons.picture_as_pdf, size: 16),
+              label: const Text('תצוגת PDF'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange[600],
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                textStyle: const TextStyle(fontSize: 12),
+              ),
             ),
           ],
         ],
@@ -211,81 +374,72 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
     );
   }
   
-  // ADD: Method to show detailed capacity dialog
-  void _showPdfCapacityDialog(BuildContext context, int pageNumber, PdfPageCapacity capacity) {
+  // ADD: Method to show PDF preview dialog
+  void _showPdfPreviewDialog(BuildContext context, int pageNumber) {
+    final products = getProductsForPage(pageNumber);
+    
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(Icons.picture_as_pdf, color: Colors.blue[600]),
-              const SizedBox(width: 8),
-              Text('התאמה ל-PDF - עמוד $pageNumber'),
-            ],
-          ),
-          content: Container(
-            width: double.maxFinite,
+        return Dialog(
+          child: SizedBox(
+            width: 800,
+            height: 700,
+            child: Container(
+              padding: const EdgeInsets.all(16),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PdfCapacityIndicator(
-                  capacity: capacity,
-                  isCompact: false,
+                // Header
+                Row(
+                  children: [
+                    Icon(Icons.picture_as_pdf, color: Colors.orange[600]),
+                    const SizedBox(width: 8),
+                    Text(
+                      'תצוגת PDF - עמוד $pageNumber',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'פירוט טכני:',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[700],
+                // Products info
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue[200]!),
+                  ),
+                  child: Text(
+                    '${products.length} מוצרים בעמוד זה',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue[800],
+                    ),
+                    textAlign: TextAlign.center,
                   ),
                 ),
-                const SizedBox(height: 8),
-                _buildDetailRow('גובה משוער:', '${capacity.estimatedHeight.toStringAsFixed(0)} נקודות'),
-                _buildDetailRow('גובה זמין:', '${capacity.availableHeight.toStringAsFixed(0)} נקודות'),
-                _buildDetailRow('מספר מוצרים:', '${capacity.productHeights.length}'),
-                if (capacity.productHeights.isNotEmpty) ...[
-                  _buildDetailRow('גובה ממוצע למוצר:', '${(capacity.estimatedHeight / capacity.productHeights.length).toStringAsFixed(0)} נקודות'),
-                ],
+                const SizedBox(height: 16),
+                // PDF Preview
+                Expanded(
+                  child: PdfPagePreview(
+                    products: products,
+                    pageNumber: pageNumber,
+                  ),
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('סגור'),
-            ),
-          ],
-        );
+        ),);
       },
-    );
-  }
-  
-  Widget _buildDetailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[600],
-            ),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -546,7 +700,7 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
                   itemBuilder: (context, index) {
                     final product = products[index];
                     return Container(
-                      height: product.height,
+                      // REMOVED: height: product.height, ← This was forcing fixed height!
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ProductCard(
                         product: product,
@@ -638,7 +792,7 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
           (context, index) {
             final product = filteredProducts[index];
             return Container(
-              height: product.height,
+              // REMOVED: height: product.height, ← This was forcing fixed height!
               margin: const EdgeInsets.only(bottom: 12),
               child: ProductCard(
                 product: product,
@@ -687,7 +841,7 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
       itemBuilder: (context, index) {
         final product = filteredProducts[index];
         return Container(
-          height: product.height,
+          // REMOVED: height: product.height, ← This was forcing fixed height!
           margin: const EdgeInsets.only(bottom: 12),
           child: ProductCard(
             product: product,
@@ -747,7 +901,6 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
       buyers: [],
       pageNumber: defaultPage,
       rowInPage: defaultRow,
-      height: 160.0,
     );
     
     Navigator.of(context).push(
@@ -781,7 +934,6 @@ mixin CatalogWidgetsMixin<T extends StatefulWidget> on State<T>, CatalogStateMix
       buyers: [],
       pageNumber: pageNumber,
       rowInPage: nextRow,
-      height: 160.0,
     );
     
     Navigator.of(context).push(

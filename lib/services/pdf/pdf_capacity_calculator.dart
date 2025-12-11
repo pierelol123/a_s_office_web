@@ -1,36 +1,24 @@
 import 'dart:ui';
-
 import 'package:a_s_office_web/model/Product.dart';
 import 'package:flutter/material.dart';
 
 class PdfCapacityCalculator {
-  // PDF page dimensions (using your actual settings)
-  static const double _PAGE_HEIGHT = 930.0; // From your pdf_builders.dart
-  static const double _PAGE_MARGIN = 5.0; // From your pdf_builders.dart
-  static const double _PAGE_HEADER_HEIGHT = 20.0; // From your pdf_builders.dart
-  static const double _AVAILABLE_HEIGHT = _PAGE_HEIGHT - (_PAGE_MARGIN * 2) - _PAGE_HEADER_HEIGHT;
-  
   static PdfPageCapacity calculatePageCapacity(List<Product> products) {
     if (products.isEmpty) {
       return PdfPageCapacity(
         canFitInSinglePage: true,
-        estimatedHeight: _PAGE_HEADER_HEIGHT + 50,
-        availableHeight: _AVAILABLE_HEIGHT,
+        estimatedHeight: 50,
+        availableHeight: 900, // Approximate page height
         utilizationPercentage: 0.0,
         productHeights: [],
         warnings: [],
       );
     }
     
-    double totalEstimatedHeight = 0.0;
-    List<double> productHeights = [];
+    // Simplified calculation - just basic estimates for now
     List<String> warnings = [];
     
     for (final product in products) {
-      double productHeight = _estimateProductHeight(product);
-      productHeights.add(productHeight);
-      totalEstimatedHeight += productHeight;
-      
       // Check for potential issues
       if (product.productName.length > 100) {
         warnings.add('${product.productName} - שם ארוך מדי');
@@ -43,39 +31,20 @@ class PdfCapacityCalculator {
       }
     }
     
-    final canFit = totalEstimatedHeight <= _AVAILABLE_HEIGHT;
-    final utilizationPercentage = (totalEstimatedHeight / _AVAILABLE_HEIGHT * 100).clamp(0.0, 200.0);
+    // Simple estimate: assume each product takes ~200px
+    final estimatedHeight = products.length * 200.0;
+    final availableHeight = 900.0; // Rough page height
+    final canFit = estimatedHeight <= availableHeight;
+    final utilizationPercentage = (estimatedHeight / availableHeight * 100).clamp(0.0, 200.0);
     
     return PdfPageCapacity(
       canFitInSinglePage: canFit,
-      estimatedHeight: totalEstimatedHeight,
-      availableHeight: _AVAILABLE_HEIGHT,
+      estimatedHeight: estimatedHeight,
+      availableHeight: availableHeight,
       utilizationPercentage: utilizationPercentage,
-      productHeights: productHeights,
+      productHeights: List.filled(products.length, 200.0), // Simple uniform height
       warnings: warnings,
     );
-  }
-  
-  static double _estimateProductHeight(Product product) {
-    // FIXED: Use same logic as PDF generation without extra margins
-    if (product.hasVariants) {
-      double baseHeight = 140.0;
-      double variantsHeight = 0.0;
-      
-      final variantRows = product.variants.length;
-      final headerHeight = 22.0;
-      final rowHeight = 22.0;
-      final footerHeight = product.variants.any((v) => 
-          v.additionalNotes != null && v.additionalNotes!.isNotEmpty) ? 22.0 : 0.0;
-      final padding = 20.0;
-      
-      variantsHeight = headerHeight + (variantRows * rowHeight) + footerHeight + padding;
-      variantsHeight = variantsHeight.clamp(0.0, 180.0);
-      
-      return (baseHeight + variantsHeight).clamp(180.0, 400.0);
-    } else {
-      return 180.0;
-    }
   }
 }
 

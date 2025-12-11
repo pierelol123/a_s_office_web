@@ -1,7 +1,13 @@
 import 'package:a_s_office_web/Screens/CatalogPage.dart';
+import 'package:a_s_office_web/services/category_service.dart';
 import 'package:flutter/material.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize category service
+  await CategoryService.initialize();
+  
   runApp(const MyApp());
 }
 

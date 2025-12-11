@@ -4,7 +4,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:a_s_office_web/model/Product.dart';
 import 'package:a_s_office_web/model/ImageUtils.dart';
-import 'package:a_s_office_web/services/GoogleDriveService.dart';
+import 'package:a_s_office_web/services/image_migration_service.dart';
+import 'package:a_s_office_web/services/category_service.dart';
 
 class ProductEditPage extends StatefulWidget {
   final Product product;
@@ -49,18 +50,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
   static const double formPadding = 24.0;            // Default: 16.0 - Overall form padding
   
   // ============================================
-  // AUTO HEIGHT CALCULATION PARAMETERS
-  // ============================================
-  
-  static const double baseHeight = 160.0;            // Base height for products
-  static const double heightPerDescriptionLine = 20.0; // Height per line of description
-  static const double heightPerVariant = 20;        // Height per variant
-  static const double maxCalculatedHeight = 500.0;   // Maximum auto-calculated height
-  static const double minCalculatedHeight = 120.0;   // Minimum auto-calculated height
-  static const int charactersPerLine = 45;           // Approximate characters per line in description
-  
-  // ============================================
-  // END OF ADJUSTABLE PARAMETERS
+  // REMOVED: All height calculation parameters
   // ============================================
 
   final _formKey = GlobalKey<FormState>();
@@ -71,10 +61,11 @@ class _ProductEditPageState extends State<ProductEditPage> {
   late TextEditingController _descriptionController;
   late TextEditingController _pageNumberController;
   late TextEditingController _rowInPageController;
-  late TextEditingController _heightController;
   bool _isUploading = false;
 
   List<ProductVariant> _variants = [];
+  String? _selectedCategory;
+  List<String> _categories = [];
 
   @override
   void initState() {
@@ -86,11 +77,17 @@ class _ProductEditPageState extends State<ProductEditPage> {
     _descriptionController = TextEditingController(text: widget.product.description);
     _pageNumberController = TextEditingController(text: widget.product.pageNumber.toString());
     _rowInPageController = TextEditingController(text: widget.product.rowInPage.toString());
-    _heightController = TextEditingController(text: widget.product.height.toString());
     _variants = List.from(widget.product.variants);
+    _selectedCategory = widget.product.category;
     
-    // Add listeners to automatically update height
-    _descriptionController.addListener(_updateHeightBasedOnContent);
+    // Load categories from service
+    _loadCategories();
+  }
+
+  void _loadCategories() {
+    setState(() {
+      _categories = CategoryService.getCategoriesForDropdown();
+    });
   }
 
   @override
@@ -102,68 +99,11 @@ class _ProductEditPageState extends State<ProductEditPage> {
     _descriptionController.dispose();
     _pageNumberController.dispose();
     _rowInPageController.dispose();
-    _heightController.dispose();
     super.dispose();
   }
 
   // ============================================
-  // AUTO HEIGHT CALCULATION LOGIC
-  // ============================================
-  
-  void _updateHeightBasedOnContent() {
-    final newHeight = _calculateOptimalHeight();
-    setState(() {
-      _heightController.text = newHeight.toStringAsFixed(0);
-    });
-  }
-
-  double _calculateOptimalHeight() {
-    double calculatedHeight = baseHeight;
-    
-    // Add height for description
-    final descriptionText = _descriptionController.text;
-    if (descriptionText.isNotEmpty) {
-      // Count actual line breaks first
-      final explicitLines = descriptionText.split('\n').length;
-      
-      // Calculate approximate lines based on character count for word wrapping
-      int approximateLines = 0;
-      for (String line in descriptionText.split('\n')) {
-      if (line.isEmpty) {
-        approximateLines += 1;
-      } else {
-        approximateLines += (line.length / charactersPerLine).ceil();
-      }
-      }
-      
-      // Use the maximum of explicit lines and calculated wrapped lines
-      final actualLines = (explicitLines > approximateLines ? explicitLines : approximateLines).clamp(1, 20);
-      
-      // Add extra height for description lines beyond the first line
-      if (actualLines > 1) {
-      calculatedHeight += (actualLines - 1) * heightPerDescriptionLine;
-      }
-    }
-    
-    // Add height for variants - IMPROVED CALCULATION
-    if (_variants.isNotEmpty) {
-      // Base variants section height (header + container padding)
-      calculatedHeight += heightPerVariant; // Increased from 30.0
-      
-      // Add height per variant (more accurate calculation)
-      final variantHeight = _variants.length * heightPerVariant;
-      calculatedHeight += variantHeight;
-      
-      // Additional padding for variants table
-      calculatedHeight += 20.0; // Extra padding for table structure
-    }
-    
-    // Ensure height is within reasonable bounds
-    return calculatedHeight.clamp(minCalculatedHeight, maxCalculatedHeight);
-  }
-
-  // ============================================
-  // VARIANTS SECTION WITH AUTO HEIGHT UPDATE
+  // SIMPLIFIED VARIANTS SECTION (removed height updates)
   // ============================================
 
   Widget _buildVariantsSection() {
@@ -182,33 +122,13 @@ class _ProductEditPageState extends State<ProductEditPage> {
                 foregroundColor: Colors.white,
               ),
             ),
-            Row(
-              children: [
-                // Auto-calculate height button
-                IconButton(
-                  onPressed: () {
-                    _updateHeightBasedOnContent();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('גובה המוצר עודכן אוטומטית'),
-                        backgroundColor: Colors.green,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.auto_fix_high),
-                  tooltip: 'חישוב גובה אוטומטי',
-                  color: Colors.blue[600],
-                ),
-                Text(
-                  'גוונים וצבעים (${_variants.length})',
-                  style: TextStyle(
-                    fontSize: labelFontSize + 2,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue[800],
-                  ),
-                ),
-              ],
+            Text(
+              'גוונים וצבעים (${_variants.length})',
+              style: TextStyle(
+                fontSize: labelFontSize + 2,
+                fontWeight: FontWeight.bold,
+                color: Colors.blue[800],
+              ),
             ),
           ],
         ),
@@ -307,8 +227,6 @@ class _ProductEditPageState extends State<ProductEditPage> {
                         colorHex: variant.colorHex,
                         additionalNotes: variant.additionalNotes,
                       );
-                      // Auto-update height when variants change
-                      _updateHeightBasedOnContent();
                     });
                   },
                 ),
@@ -335,8 +253,6 @@ class _ProductEditPageState extends State<ProductEditPage> {
                         colorHex: variant.colorHex,
                         additionalNotes: variant.additionalNotes,
                       );
-                      // Auto-update height when variants change
-                      _updateHeightBasedOnContent();
                     });
                   },
                 ),
@@ -382,81 +298,113 @@ class _ProductEditPageState extends State<ProductEditPage> {
         colorHex: null,
         additionalNotes: null,
       ));
-      // Auto-update height when adding variants
-      _updateHeightBasedOnContent();
     });
   }
 
   void _removeVariant(int index) {
     setState(() {
       _variants.removeAt(index);
-      // Auto-update height when removing variants
-      _updateHeightBasedOnContent();
     });
   }
 
-  // ============================================
-  // ENHANCED HEIGHT FIELD WITH AUTO CALCULATION
-  // ============================================
-
-  Widget _buildHeightField() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildTextField(
-            controller: _heightController,
-            labelText: 'גובה המוצר (בפיקסלים)',
-            keyboardType: TextInputType.number,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'אנא הזן גובה למוצר';
-              }
-              final height = double.tryParse(value);
-              if (height == null || height < 50 || height > 500) {
-                return 'אנא הזן גובה תקין (בין 50 ל-500 פיקסלים)';
-              }
-              return null;
-            },
+  Future<void> _showAddCustomCategoryDialog() async {
+    final controller = TextEditingController();
+    
+    final customCategory = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text(
+            'הוסף קטגוריה חדשה',
+            textDirection: TextDirection.rtl,
           ),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          children: [
-            // Auto-calculate button
-            ElevatedButton.icon(
-              onPressed: () {
-                _updateHeightBasedOnContent();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('גובה המוצר חושב אוטומטית'),
-                    backgroundColor: Colors.green,
-                    duration: Duration(seconds: 2),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'הזן שם לקטגוריה החדשה:',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 16),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    labelText: 'שם קטגוריה',
+                    hintText: 'למשל: ציוד משרדי',
+                    border: OutlineInputBorder(),
                   ),
-                );
-              },
-              icon: const Icon(Icons.auto_fix_high, size: 18),
-              label: const Text('חישוב אוטומטי'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange[600],
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  style: const TextStyle(fontSize: 18),
+                  textDirection: TextDirection.rtl,
+                  autofocus: true,
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('ביטול'),
             ),
-            const SizedBox(height: 4),
-            // Show calculated height
-            Text(
-              'מומלץ: ${_calculateOptimalHeight().toStringAsFixed(0)}px',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
+            ElevatedButton(
+              onPressed: () async {
+                final categoryName = controller.text.trim();
+                if (categoryName.isNotEmpty) {
+                  // Check if category already exists
+                  if (CategoryService.categoryExists(categoryName)) {
+                    // Show error message
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('קטגוריה "$categoryName" כבר קיימת'),
+                        backgroundColor: Colors.orange,
+                      ),
+                    );
+                  } else {
+                    Navigator.of(context).pop(categoryName);
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue[600],
+                foregroundColor: Colors.white,
               ),
+              child: const Text('הוסף'),
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
+
+    if (customCategory != null && customCategory.isNotEmpty) {
+      // Add to CategoryService
+      final added = await CategoryService.addCategory(customCategory);
+      
+      if (added) {
+        // Reload categories and select the new one
+        _loadCategories();
+        setState(() {
+          _selectedCategory = customCategory;
+        });
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('קטגוריה "$customCategory" נוספה בהצלחה!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    }
   }
+
+  // ============================================
+  // REMOVED: Height field completely
+  // ============================================
+
+  // REMOVED: Widget _buildHeightField() { ... }
 
   Future<void> _uploadImage() async {
     try {
@@ -478,7 +426,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
         print('Selected file: ${file.name}');
         print('File path: ${file.path}');
 
-        // Show uploading dialog
+        // Show saving dialog
         if (mounted) {
           showDialog(
             context: context,
@@ -490,7 +438,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
                     const CircularProgressIndicator(),
                     const SizedBox(width: 20),
                     Text(
-                      'מעלה תמונה ל-Google Drive...',
+                      'שומר תמונה למחשב...',
                       style: TextStyle(fontSize: textFieldFontSize),
                     ),
                   ],
@@ -506,35 +454,117 @@ class _ProductEditPageState extends State<ProductEditPage> {
         
         print('File size: ${fileBytes.length} bytes');
 
-        // Upload to Google Drive
-        final imageUrl = await GoogleDriveService.uploadImageToDrive(
+        // Get product name - prompt for English if Hebrew detected
+        String productName = _nameController.text.isNotEmpty 
+            ? _nameController.text 
+            : 'מוצר_חדש';
+            
+        // Check if product name contains Hebrew characters
+        bool containsHebrew = RegExp(r'[א-ת]').hasMatch(productName);
+        String folderName = productName;
+        
+        if (containsHebrew && mounted) {
+          // Close the saving dialog first
+          Navigator.of(context, rootNavigator: true).pop();
+          
+          // Suggest English name
+          String suggested = ImageMigrationService.suggestEnglishName(productName);
+          
+          // Show dialog to get English name
+          final englishName = await showDialog<String>(
+            context: context,
+            builder: (BuildContext context) {
+              final controller = TextEditingController(text: suggested);
+              return AlertDialog(
+                title: const Text('שם תיקייה באנגלית'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'שם המוצר מכיל עברית: "$productName"\nאנא הזן שם תיקייה באנגלית:',
+                      style: TextStyle(fontSize: textFieldFontSize - 2),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: controller,
+                      decoration: const InputDecoration(
+                        labelText: 'שם תיקייה (אנגלית)',
+                        hintText: 'copy_paper_A4',
+                        border: OutlineInputBorder(),
+                      ),
+                      style: TextStyle(fontSize: textFieldFontSize),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('ביטול'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(controller.text),
+                    child: const Text('אישור'),
+                  ),
+                ],
+              );
+            },
+          );
+          
+          if (englishName == null || englishName.isEmpty) {
+            // User cancelled, don't save image
+            return;
+          }
+          
+          folderName = englishName;
+          
+          // Show saving dialog again
+          if (mounted) {
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (BuildContext context) {
+                return AlertDialog(
+                  content: Row(
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(width: 20),
+                      Text(
+                        'שומר תמונה למחשב...',
+                        style: TextStyle(fontSize: textFieldFontSize),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          }
+        }
+            
+        final relativePath = await ImageMigrationService.saveNewImage(
+          productName: folderName,
           imageBytes: fileBytes,
-          fileName: file.name,
+          originalFileName: file.name,
         );
 
-        // Close uploading dialog
+        // Close saving dialog
         if (mounted) {
           Navigator.of(context, rootNavigator: true).pop();
         }
 
-        if (imageUrl != null) {
-          setState(() {
-            _imagePathController.text = imageUrl;
-          });
+        setState(() {
+          _imagePathController.text = relativePath;
+        });
 
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'התמונה הועלתה בהצלחה!',
-                  style: TextStyle(fontSize: textFieldFontSize),
-                ),
-                backgroundColor: Colors.green,
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'התמונה נשמרה בהצלחה במחשב!',
+                style: TextStyle(fontSize: textFieldFontSize),
               ),
-            );
-          }
-        } else {
-          throw Exception('Failed to get image URL from Google Drive');
+              backgroundColor: Colors.green,
+            ),
+          );
         }
       } else {
         print('No file selected');
@@ -610,6 +640,8 @@ class _ProductEditPageState extends State<ProductEditPage> {
                   isMultiline: true,
                 ),
                 SizedBox(height: elementSpacing),
+                _buildCategoryDropdown(),
+                SizedBox(height: elementSpacing),
                 Row(
                   children: [
                     Expanded(
@@ -680,9 +712,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
                   ],
                 ),
                 SizedBox(height: elementSpacing),
-                // UPDATED: Enhanced height field with auto-calculation
-                _buildHeightField(),
-                SizedBox(height: elementSpacing),
+                // REMOVED: Height field completely
                 // Image section with upload button
                 Row(
                   children: [
@@ -723,7 +753,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
                     ),
                   ],
                 ),
-                // Image preview if URL exists
+                // Image preview if path exists
                 if (_imagePathController.text.isNotEmpty) ...[
                   SizedBox(height: elementSpacing),
                   Container(
@@ -734,8 +764,8 @@ class _ProductEditPageState extends State<ProductEditPage> {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        _imagePathController.text,
+                      child: ImageUtils.buildImageWithFallback(
+                        imagePath: _imagePathController.text,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
@@ -744,9 +774,22 @@ class _ProductEditPageState extends State<ProductEditPage> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.error, color: Colors.red, size: buttonFontSize + 4),
+                                const SizedBox(height: 8),
                                 Text(
                                   'שגיאה בטעינת התמונה',
                                   style: TextStyle(fontSize: textFieldFontSize),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _imagePathController.text.length > 50 
+                                      ? '...${_imagePathController.text.substring(_imagePathController.text.length - 50)}'
+                                      : _imagePathController.text,
+                                  style: TextStyle(
+                                    fontSize: textFieldFontSize - 4,
+                                    color: Colors.grey[600],
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
                               ],
                             ),
@@ -789,6 +832,77 @@ class _ProductEditPageState extends State<ProductEditPage> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryDropdown() {
+    return SizedBox(
+      height: textFieldHeight,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: DropdownButtonFormField<String>(
+          value: _selectedCategory,
+          decoration: InputDecoration(
+            labelText: 'קטגוריה',
+            labelStyle: TextStyle(
+              fontSize: labelFontSize,
+              color: Colors.grey[700],
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[400]!, width: 1.5),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[400]!, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.blue[600]!, width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.grey[50],
+            contentPadding: EdgeInsets.all(textFieldPadding),
+          ),
+          style: TextStyle(
+            fontSize: textFieldFontSize,
+            color: Colors.black87,
+          ),
+          items: _categories.map((String category) {
+            return DropdownMenuItem<String>(
+              value: category,
+              child: Text(
+                category,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: category == '+ הוסף קטגוריה חדשה' 
+                      ? Colors.blue[600] 
+                      : Colors.black87,
+                  fontWeight: category == '+ הוסף קטגוריה חדשה' 
+                      ? FontWeight.bold 
+                      : FontWeight.normal,
+                ),
+              ),
+            );
+          }).toList(),
+          onChanged: (String? newValue) {
+            if (newValue == '+ הוסף קטגוריה חדשה') {
+              _showAddCustomCategoryDialog();
+            } else {
+              setState(() {
+                _selectedCategory = newValue;
+              });
+            }
+          },
+          validator: (value) {
+            if (value == null || value.isEmpty || value == '+ הוסף קטגוריה חדשה') {
+              return 'אנא בחר או הוסף קטגוריה';
+            }
+            return null;
+          },
         ),
       ),
     );
@@ -872,7 +986,7 @@ class _ProductEditPageState extends State<ProductEditPage> {
         buyers: widget.isNewProduct ? [] : widget.product.buyers,
         pageNumber: int.tryParse(_pageNumberController.text) ?? 1,
         rowInPage: int.tryParse(_rowInPageController.text) ?? 1,
-        height: double.tryParse(_heightController.text) ?? 170.0,
+        category: _selectedCategory, // NEW: Include category
       );
 
       widget.onSave(updatedProduct);

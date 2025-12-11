@@ -166,4 +166,249 @@ mixin CatalogStateMixin<T extends StatefulWidget> on State<T> {
     
     return capacities;
   }
+
+  /// Insert a new empty page at the specified position
+  Future<void> insertPageAtPosition(int insertAtPage) async {
+    try {
+      // Show loading dialog
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 20),
+                Text(
+                  'מוסיף עמוד חדש...',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      // Call the ProductService to handle the page insertion
+      final success = await ProductService.insertPageAtPosition(insertAtPage);
+
+      // Close loading dialog
+      Navigator.of(context, rootNavigator: true).pop();
+
+      if (success) {
+        // Reload products to reflect changes
+        await loadProducts();
+        
+        // Navigate to the newly inserted (now empty) page
+        setState(() {
+          currentPage = insertAtPage;
+          currentView = CatalogView.products;
+        });
+
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'עמוד חדש נוסף בהצלחה במקום ${insertAtPage + 1}!',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        // Show error message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'שגיאה בהוספת עמוד חדש',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading dialog if still open
+      Navigator.of(context, rootNavigator: true).pop();
+      
+      print('Error in insertPageAtPosition: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'שגיאה: $e',
+            style: TextStyle(fontSize: 16),
+          ),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// Delete an empty page (pageToDelete is the actual page number, 1-based)
+  Future<void> deleteEmptyPage(int pageToDelete) async {
+    try {
+      // Prevent deletion of intro (page 1) and index (page 2) pages
+      if (pageToDelete <= 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'לא ניתן למחוק עמודי מבוא או תוכן עניינים',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      // First check if page is actually empty
+      print('🔍 Checking if page $pageToDelete is empty...');
+      final isEmpty = await ProductService.isPageEmpty(pageToDelete);
+      print('🔍 Page $pageToDelete empty result: $isEmpty');
+      
+      if (!isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'לא ניתן למחוק עמוד $pageToDelete - העמוד מכיל מוצרים',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      // Show confirmation dialog
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Text(
+              'מחק עמוד ריק',
+              textDirection: TextDirection.rtl,
+            ),
+            content: Text(
+              'האם אתה בטוח שברצונך למחוק את עמוד $pageToDelete?\nכל המוצרים בעמודים הבאים יועברו עמוד אחד אחורה.',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(fontSize: 16),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('ביטול'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red[600],
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('מחק עמוד'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed != true) return;
+
+      // Show loading dialog
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 20),
+                Text(
+                  'מוחק עמוד...',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      // Call the ProductService to handle the page deletion
+      final success = await ProductService.deleteEmptyPage(pageToDelete);
+
+      // Close loading dialog
+      Navigator.of(context, rootNavigator: true).pop();
+
+      if (success) {
+        // Reload products to reflect changes
+        await loadProducts();
+        
+        // Navigate to a safe page (previous page or first product page)
+        setState(() {
+          // Convert pageToDelete back to 0-based for currentPage comparison
+          final deletedPageIndex = pageToDelete - 1;
+          if (currentPage >= deletedPageIndex && currentPage > 1) {
+            // If we're on or after the deleted page, go back one page
+            currentPage = currentPage - 1;
+          }
+          currentView = CatalogView.products;
+        });
+
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'עמוד $pageToDelete נמחק בהצלחה!',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        // Show error message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'שגיאה במחיקת העמוד',
+              style: TextStyle(fontSize: 16),
+            ),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading dialog if still open
+      Navigator.of(context, rootNavigator: true).pop();
+      
+      print('Error in deleteEmptyPage: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'שגיאה: $e',
+            style: TextStyle(fontSize: 16),
+          ),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// Check if the current page is empty
+  bool get isCurrentPageEmpty {
+    if (currentView != CatalogView.products) return false;
+    
+    final actualPageNumber = currentPage + 1;
+    final productsOnCurrentPage = getProductsForPage(actualPageNumber);
+    print('🔍 Checking if current page $actualPageNumber is empty: ${productsOnCurrentPage.length} products found');
+    return productsOnCurrentPage.isEmpty;
+  }
 }

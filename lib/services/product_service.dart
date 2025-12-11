@@ -505,4 +505,151 @@ class ProductService {
       return {'error': e.toString()};
     }
   }
+
+  /// Insert a new page at the specified position by shifting all products on higher pages
+  static Future<bool> insertPageAtPosition(int insertAtPage) async {
+    try {
+      print('🔄 Inserting page at position $insertAtPage');
+      
+      // Load current products
+      final products = await loadProducts();
+      
+      // Create backup before making changes
+      await _createBackup(products, 'page_insertion_at_${insertAtPage}');
+      
+      // Counter for tracking changes
+      int updatedProductsCount = 0;
+      
+      // Update page numbers for all products on pages >= insertAtPage
+      for (var product in products) {
+        if (product.pageNumber >= insertAtPage) {
+          // Create updated product with incremented page number
+          final updatedProduct = Product(
+            productID: product.productID,
+            productName: product.productName,
+            productPrice: product.productPrice,
+            productCapacity: product.productCapacity,
+            productSku: product.productSku,
+            variants: product.variants,
+            imagePath: product.imagePath,
+            dateAdded: product.dateAdded,
+            description: product.description,
+            totalQuantitySold: product.totalQuantitySold,
+            buyers: product.buyers,
+            pageNumber: product.pageNumber + 1, // Increment page number
+            rowInPage: product.rowInPage,
+            category: product.category,
+          );
+          
+          // Replace the product in the list
+          final index = products.indexOf(product);
+          products[index] = updatedProduct;
+          updatedProductsCount++;
+        }
+      }
+      
+      // Save updated products
+      final success = await saveProductsToFile(
+        products, 
+        skipBackup: true, // We already created a backup above
+        reason: 'page_insertion_completed'
+      );
+      
+      if (success) {
+        print('✅ Successfully inserted page at position $insertAtPage');
+        print('📊 Updated $updatedProductsCount products');
+        return true;
+      } else {
+        print('❌ Failed to save products after page insertion');
+        return false;
+      }
+      
+    } catch (e) {
+      print('❌ Error inserting page: $e');
+      return false;
+    }
+  }
+
+  /// Delete an empty page by shifting all products on higher pages down by 1
+  static Future<bool> deleteEmptyPage(int pageToDelete) async {
+    try {
+      print('🔄 Deleting empty page at position $pageToDelete');
+      
+      // Load current products
+      final products = await loadProducts();
+      
+      // Check if page is actually empty
+      final productsOnPage = products.where((p) => p.pageNumber == pageToDelete).toList();
+      if (productsOnPage.isNotEmpty) {
+        print('❌ Cannot delete page $pageToDelete - it contains ${productsOnPage.length} products');
+        return false;
+      }
+      
+      // Create backup before making changes
+      await _createBackup(products, 'page_deletion_at_${pageToDelete}');
+      
+      // Counter for tracking changes
+      int updatedProductsCount = 0;
+      
+      // Update page numbers for all products on pages > pageToDelete
+      for (var product in products) {
+        if (product.pageNumber > pageToDelete) {
+          // Create updated product with decremented page number
+          final updatedProduct = Product(
+            productID: product.productID,
+            productName: product.productName,
+            productPrice: product.productPrice,
+            productCapacity: product.productCapacity,
+            productSku: product.productSku,
+            variants: product.variants,
+            imagePath: product.imagePath,
+            dateAdded: product.dateAdded,
+            description: product.description,
+            totalQuantitySold: product.totalQuantitySold,
+            buyers: product.buyers,
+            pageNumber: product.pageNumber - 1, // Decrement page number
+            rowInPage: product.rowInPage,
+            category: product.category,
+          );
+          
+          // Replace the product in the list
+          final index = products.indexOf(product);
+          products[index] = updatedProduct;
+          updatedProductsCount++;
+        }
+      }
+      
+      // Save updated products
+      final success = await saveProductsToFile(
+        products, 
+        skipBackup: true, // We already created a backup above
+        reason: 'page_deletion_completed'
+      );
+      
+      if (success) {
+        print('✅ Successfully deleted page at position $pageToDelete');
+        print('📊 Updated $updatedProductsCount products');
+        return true;
+      } else {
+        print('❌ Failed to save products after page deletion');
+        return false;
+      }
+      
+    } catch (e) {
+      print('❌ Error deleting page: $e');
+      return false;
+    }
+  }
+
+  /// Check if a specific page is empty (contains no products)
+  static Future<bool> isPageEmpty(int pageNumber) async {
+    try {
+      final products = await loadProducts();
+      final productsOnPage = products.where((p) => p.pageNumber == pageNumber).toList();
+      return productsOnPage.isEmpty;
+    } catch (e) {
+      print('❌ Error checking if page is empty: $e');
+      return false;
+    }
+  }
 }

@@ -49,7 +49,7 @@ class Product {
   final List<dynamic> buyers;
   final int pageNumber;
   final int rowInPage;
-  final double height;
+  final String? category; // NEW: Category field
 
   Product({
     required this.productID,
@@ -65,7 +65,7 @@ class Product {
     required this.buyers,
     required this.pageNumber,
     required this.rowInPage,
-    required this.height,
+    this.category, // NEW: Category parameter
   });
 
   // Helper method to get all SKUs (main + variants)
@@ -107,7 +107,7 @@ class Product {
       buyers: json['buyers'] ?? [],
       pageNumber: json['pageNumber'] ?? 1,
       rowInPage: json['rowInPage'] ?? 1,
-      height: (json['height'] ?? 160.0).toDouble(),
+      category: json['Category'], // NEW: Load category from JSON
     );
   }
 
@@ -126,7 +126,7 @@ class Product {
       'buyers': buyers,
       'pageNumber': pageNumber,
       'rowInPage': rowInPage,
-      'height': height,
+      'Category': category, // NEW: Save category to JSON
     };
   }
 

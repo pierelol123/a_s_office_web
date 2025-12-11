@@ -59,9 +59,9 @@ class PdfVariantsTable {
         children: [
           // SKU Column Header (rightmost)
           pw.Expanded(
-            flex: 2,
+            flex: 3,
             child: pw.Text(
-              'מק״ט',
+              'גוון',
               style: pw.TextStyle(
                 font: PdfFonts.hebrewFontBold ?? PdfFonts.hebrewFont,
                 fontSize: 11, // KEEP INCREASED font size
@@ -80,9 +80,9 @@ class PdfVariantsTable {
           ),
           // Color Column Header (leftmost)
           pw.Expanded(
-            flex: 3,
+            flex: 2,
             child: pw.Text(
-              'גוון',
+              'מק״ט',
               style: pw.TextStyle(
                 font: PdfFonts.hebrewFontBold ?? PdfFonts.hebrewFont,
                 fontSize: 11, // KEEP INCREASED font size
@@ -125,32 +125,6 @@ class PdfVariantsTable {
         child: pw.Row(
           children: [
             // SKU Column (rightmost)
-            pw.Expanded(
-              flex: 2,
-              child: pw.Text(
-                variant.sku.isNotEmpty ? variant.sku : 'ללא מק״ט',
-                style: pw.TextStyle(
-                  font: PdfFonts.hebrewFont,
-                  fontSize: 10, // KEEP INCREASED font size
-                  color: variant.sku.isNotEmpty 
-                      ? PdfColor.fromHex('#1D4ED8')
-                      : PdfColors.grey500,
-                  fontWeight: variant.sku.isNotEmpty 
-                      ? pw.FontWeight.bold 
-                      : pw.FontWeight.normal,
-                ),
-                textAlign: pw.TextAlign.center,
-                textDirection: pw.TextDirection.rtl,
-                maxLines: 1, // Prevent overflow
-                overflow: pw.TextOverflow.clip,
-              ),
-            ),
-            // Divider
-            pw.Container(
-              width: 1, // KEEP INCREASED divider width
-              height: 14, // KEEP INCREASED divider height
-              color: PdfColor.fromHex('#BFDBFE'),
-            ),
             // Color Column (leftmost)
             pw.Expanded(
               flex: 3,
@@ -190,6 +164,32 @@ class PdfVariantsTable {
                     ),
                   ],
                 ],
+              ),
+            ),
+            // Divider
+            pw.Container(
+              width: 1, // KEEP INCREASED divider width
+              height: 14, // KEEP INCREASED divider height
+              color: PdfColor.fromHex('#BFDBFE'),
+            ),
+            pw.Expanded(
+              flex: 2,
+              child: pw.Text(
+                variant.sku.isNotEmpty ? variant.sku : 'ללא מק״ט',
+                style: pw.TextStyle(
+                  font: PdfFonts.hebrewFont,
+                  fontSize: 10, // KEEP INCREASED font size
+                  color: variant.sku.isNotEmpty 
+                      ? PdfColor.fromHex('#1D4ED8')
+                      : PdfColors.grey500,
+                  fontWeight: variant.sku.isNotEmpty 
+                      ? pw.FontWeight.bold 
+                      : pw.FontWeight.normal,
+                ),
+                textAlign: pw.TextAlign.center,
+                textDirection: pw.TextDirection.rtl,
+                maxLines: 1, // Prevent overflow
+                overflow: pw.TextOverflow.clip,
               ),
             ),
           ],
